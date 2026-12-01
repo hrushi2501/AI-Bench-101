@@ -1,0 +1,33 @@
+{
+  "aliases": {
+    "gemini-4-neon": ["gemini-4-neon", "Gemini 4 Neon", "Gemini 4 Neon (High)"],
+    "claude-fable-5.2": ["claude-fable-5.2", "Claude Fable 5.2 (xhigh)", "Claude Fable 5.2 (Max)"],
+    "gpt-6.2-astra": ["gpt-6.2-astra", "GPT-6.2 Astra", "GPT-6.2 Astra (Max)"],
+    "claude-opus-5.5": ["claude-opus-5.5", "Claude Opus 5.5", "Claude Opus 5.5 (Max)", "Claude Opus 5.5 (High)"],
+    "gemini-4-carbon": ["gemini-4-carbon", "Gemini 4 Carbon", "Gemini 4 Carbon (High)"],
+    "gpt-6.2-sol": ["gpt-6.2-sol", "GPT-6.2 Sol", "GPT-6.2 Sol (Max)"],
+    "claude-sonnet-5.5": ["claude-sonnet-5.5", "Claude Sonnet 5.5", "Claude Sonnet 5.5 (Max)", "Claude Sonnet 5.5 (High)"],
+    "qwen4-max": ["qwen4-max", "Qwen4-Max", "Qwen4-Max (xHigh)"],
+    "deepseek-v4.1-flash": ["deepseek-v4.1-flash", "DeepSeek V4.1 Flash 1017", "DeepSeek V4.1 Flash 1017open", "DeepSeek-V4.1-Flash-20261017 (Max)"],
+    "kimi-k3.1-pro": ["kimi-k3.1-pro", "Kimi K3.1 Pro", "Kimi K3.1 Pro (Max)"],
+    "grok-4.7": ["grok-4.7", "Grok 4.7", "Grok 4.7 (xHigh)"],
+    "glm-5.3-flash": ["glm-5.3-flash", "GLM-5.3 Flash", "GLM-5.3 Flashopen", "GLM-5.3-Flash"],
+    "mistral-large-4": ["mistral-large-4", "Mistral Large 4", "Mistral Large 4 1029open"],
+    "claude-opus-4.5": ["claude-opus-4.5", "Claude-Opus-4-5-20251101 (FC)", "Claude-Opus-4-5-20251101 (Prompt)"],
+    "claude-sonnet-4.5": ["claude-sonnet-4.5", "Claude-Sonnet-4-5-20250929 (FC)", "Claude-Sonnet-4-5-20250929 (Prompt)"],
+    "gemini-3-pro": ["gemini-3-pro", "Gemini-3-Pro-Preview (Prompt)", "Gemini-3-Pro-Preview (FC)"],
+    "qwen3-14b": ["qwen3-14b", "Qwen3-14B (FC)", "Qwen3-14B (Prompt)"],
+    "qwen3-8b": ["qwen3-8b", "Qwen3-8B (FC)", "Qwen3-8B (Prompt)"],
+    "gemma-3-12b-it": ["gemma-3-12b-it", "Gemma-3-12b-it (Prompt)"],
+    "phi-4": ["phi-4", "Phi-4 (Prompt)"],
+    "llama-4-maverick": ["llama-4-maverick", "Llama-4-Maverick-17B-128E-Instruct-FP8 (FC)"],
+    "llama-4-scout": ["llama-4-scout", "Llama-4-Scout-17B-16E-Instruct (FC)"],
+    "d1-ultra": ["d1-ultra", "model:liquidai:d1-ultra"],
+    "gemini-decision-1": ["gemini-decision-1", "model:google:gemini-decision-1"],
+    "jev-1.14": ["jev-1.14", "Jev 1.14", "typesafe/jev-1.14", "model:typesafe:jev-1.14"],
+    "gpt-6-luna-decisions": ["gpt-6-luna-decisions", "GPT-6 Luna Decisions", "openai/gpt-6-luna-decisions", "model:openai:gpt-6-luna-decisions"],
+    "pplx-decider-v1.2": ["pplx-decider-v1.2", "Decider V1.2", "perplexity/pplx-decider-v1.2", "perplexity-ai/pplx-decider-v1.2", "model:perplexity:pplx-decider-v1.2"],
+    "clef": ["clef", "Clef", "cloudflare/clef", "Cloudflare/clef", "model:cloudflare:clef"],
+    "d1.1": ["d1.1", "liquid/d1.1", "liquid/d1.1-20261027", "model:liquidai:d1.1"]
+  }
+}

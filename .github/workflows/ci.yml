@@ -1,0 +1,304 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  web-quality:
+    name: web-quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate OpenSpec
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: npx --yes @fission-ai/openspec@1.16.0 validate --all --strict
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint (zero warnings)
+        run: npm run lint -- --max-warnings=0
+
+      - name: Run Vitest unit tests
+        run: |
+          npm run test:unit
+          node --test tests/quality/*.test.mjs scripts/release/release.test.mjs
+
+      - name: Next.js production build
+        env:
+          DATABASE_URL: postgresql://bench_catalog_reader:dummy@127.0.0.1:5432/postgres
+          CATALOG_PUBLICATION_ID: ci-build
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build
+
+  python-ingest:
+    name: python-ingest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build and smoke-test the evidence job image
+        run: |
+          docker build -f jobs/evidence-pipeline/Dockerfile -t bench-evidence-pipeline:ci .
+          docker run --rm --network none --read-only bench-evidence-pipeline:ci
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: ingest/pyproject.toml
+
+      - name: Create venv and install ingestion dependencies
+        run: |
+          uv venv --python 3.12
+          uv pip install -r ingest/pyproject.toml pytest ruff pyright
+
+      - name: Run Ruff lint
+        run: |
+          export VIRTUAL_ENV="$PWD/.venv"
+          export PATH="$VIRTUAL_ENV/bin:$PATH"
+          ruff check --config ingest/pyproject.toml ingest/ pilot/
+
+      - name: Run Pyright strict typecheck
+        run: |
+          export VIRTUAL_ENV="$PWD/.venv"
+          export PATH="$VIRTUAL_ENV/bin:$PATH"
+          pyright -p ingest/pyproject.toml ingest/
+
+      - name: Run Pytest ingestion suite
+        run: |
+          export VIRTUAL_ENV="$PWD/.venv"
+          export PATH="$VIRTUAL_ENV/bin:$PATH"
+          PYTHONPATH=.:ingest pytest ingest/tests/
+
+  postgres-schema-rls:
+    name: postgres-schema-rls
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_admin_password
+          POSTGRES_DB: bench101
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d bench101"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install PostgreSQL client
+        run: |
+          command -v psql >/dev/null || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+
+      - name: Apply schema and seeds twice (idempotency check)
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGPASSWORD: ci_admin_password
+          PGDATABASE: bench101
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+              CREATE ROLE anon NOLOGIN;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+              CREATE ROLE authenticated NOLOGIN;
+            END IF;
+          END \$\$;"
+
+          psql -X -v ON_ERROR_STOP=1 --single-transaction \
+            -f research/05-upgradable-db-schema.sql \
+            -f seeds/01_seed_taxonomy_metrics.sql \
+            -f seeds/02_seed_models_cohorts_aliases.sql \
+            -f seeds/03_seed_benchmarks_protocols.sql
+
+          psql -X -v ON_ERROR_STOP=1 --single-transaction \
+            -f seeds/01_seed_taxonomy_metrics.sql \
+            -f seeds/02_seed_models_cohorts_aliases.sql \
+            -f seeds/03_seed_benchmarks_protocols.sql
+
+      - name: Run database idempotency, constraint, and RLS tests
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGPASSWORD: ci_admin_password
+          PGDATABASE: bench101
+        run: |
+          for file in migrations/*.sql; do
+            psql -X -v ON_ERROR_STOP=1 --single-transaction -f "$file"
+          done
+          for file in tests/db/test_*.sql; do
+            if [ "$file" != tests/db/test_catalog_publication.sql ]; then
+              psql -X -v ON_ERROR_STOP=1 -f "$file"
+            fi
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Verify transactional ingestion replay
+        env:
+          BENCH_TEST_INGEST_DSN: postgresql://postgres:ci_admin_password@127.0.0.1:5432/bench101
+        run: |
+          uv venv --python 3.12
+          uv pip install -r ingest/pyproject.toml pytest
+          PYTHONPATH=.:ingest .venv/bin/python -m pytest -q ingest/tests/test_pilot_replay.py
+
+      - name: Check publisher replay and concurrent activation under the dedicated login
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGPASSWORD: ci_admin_password
+          PGDATABASE: bench101
+          BENCH_TEST_INGEST_DSN: postgresql://postgres:ci_admin_password@127.0.0.1:5432/bench101
+          BENCH_PUBLISHER_DATABASE_URL: postgresql://bench_catalog_publisher_job:ci_publisher_password@127.0.0.1:5432/bench101
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/integration/fixtures.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/db/test_catalog_publication.sql
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE bench_catalog_publisher_job LOGIN PASSWORD 'ci_publisher_password';
+          GRANT bench_publication_publisher TO bench_catalog_publisher_job;
+          SQL
+          BENCH_PUBLICATION_APPROVAL=$(psql -X -At -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT json_build_object('expected_generation', 0, 'batch_ids', ARRAY[id], 'alias_ids', ARRAY[]::uuid[])
+          FROM public.ingestion_batches WHERE idempotency_key = 'split-qa';
+          SQL
+          )
+          export BENCH_PUBLICATION_APPROVAL
+          first=$(.venv/bin/python ingest/publish_catalog.py)
+          second=$(.venv/bin/python ingest/publish_catalog.py)
+          [[ "$first" == "$second" ]]
+          [[ "$(psql -X -At -v ON_ERROR_STOP=1 -c 'SELECT generation FROM bench_publication.active')" == 1 ]]
+          echo "$first"
+          .venv/bin/python -m pytest -q ingest/tests/test_publish_catalog.py
+
+      - name: Install dependencies and verify Drizzle schema sync
+        env:
+          DATABASE_INTROSPECTION_URL: postgresql://postgres:ci_admin_password@127.0.0.1:5432/bench101
+        run: |
+          npm ci
+          node scripts/check_drizzle_sync.mjs
+
+  security-audit:
+    name: security-audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Audit npm dependencies (high+)
+        run: npm audit --audit-level=high
+
+      - name: Verify client components never reference server secrets
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const root = path.resolve("src");
+            const exts = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".mts"]);
+            const clientDirective = /^\s*([\x27"])use client\1\s*;?/m;
+            const forbidden = /(?:service_role|DATABASE_URL|DATABASE_INTROSPECTION_URL|MONGODB_URI|UPSTASH_REDIS_REST_TOKEN|JUDGE_API_KEY|BENCH_[A-Z_]+_TOKEN)/;
+            const violations = [];
+            let scanned = 0;
+
+            function walk(dir) {
+              if (!fs.existsSync(dir)) return;
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  walk(full);
+                } else if (entry.isFile() && exts.has(path.extname(entry.name))) {
+                  const content = fs.readFileSync(full, "utf8");
+                  if (clientDirective.test(content)) {
+                    scanned += 1;
+                    const match = forbidden.exec(content);
+                    if (match) {
+                      violations.push(`${full}: matched ${match[0]}`);
+                    }
+                  }
+                }
+              }
+            }
+
+            walk(root);
+            if (violations.length > 0) {
+              console.error("Forbidden server credential reference in client component(s):");
+              for (const v of violations) console.error("  - " + v);
+              process.exit(1);
+            }
+            console.log(`OK: scanned ${scanned} client component file(s); 0 forbidden credential references.`);
+          '
+
+  browser-and-services:
+    uses: ./.github/workflows/e2e.yml
+
+  quality-gate:
+    name: quality-gate
+    runs-on: ubuntu-latest
+    if: ${{ always() }}
+    needs: [web-quality, python-ingest, postgres-schema-rls, security-audit, browser-and-services]
+    steps:
+      - name: Require every suite to pass
+        env:
+          JOB_RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length == 5 and all(.[]; . == "success")' <<< "$JOB_RESULTS"

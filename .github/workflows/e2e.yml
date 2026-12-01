@@ -1,0 +1,151 @@
+name: E2E
+
+on:
+  workflow_call:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-browser-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: playwright-e2e
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_admin_password
+          POSTGRES_DB: bench101
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d bench101"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install PostgreSQL client and seed database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGPASSWORD: ci_admin_password
+          PGDATABASE: bench101
+        run: |
+          command -v psql >/dev/null || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+
+          psql -X -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+              CREATE ROLE anon NOLOGIN;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+              CREATE ROLE authenticated NOLOGIN;
+            END IF;
+          END \$\$;"
+
+          psql -X -v ON_ERROR_STOP=1 --single-transaction \
+            -f research/05-upgradable-db-schema.sql \
+            -f seeds/01_seed_taxonomy_metrics.sql \
+            -f seeds/02_seed_models_cohorts_aliases.sql \
+            -f seeds/03_seed_benchmarks_protocols.sql
+
+          psql -X -v ON_ERROR_STOP=1 -c "UPDATE models SET is_published = true WHERE slug = 'gpt-5-4';"
+
+          psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE bench_catalog_reader WITH PASSWORD 'ci_reader_password';"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install-deps chromium
+          fi
+
+      - name: Install extended browser matrix
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: npx playwright install --with-deps firefox webkit
+
+      - name: Build Next.js application
+        env:
+          DATABASE_URL: postgresql://bench_catalog_reader:ci_reader_password@127.0.0.1:5432/bench101
+          CATALOG_PUBLICATION_ID: ci-e2e-2026-11
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build
+
+      - name: Install split-service evidence fixtures
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGPASSWORD: ci_admin_password
+          PGDATABASE: bench101
+        run: |
+          psql -X -v ON_ERROR_STOP=1 --single-transaction -f migrations/20261201_catalog_publications.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/integration/fixtures.sql
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN ISOLATION LEVEL REPEATABLE READ;
+          SELECT bench_publication.capture('split-ci', 0, ARRAY[]::uuid[], ARRAY[(SELECT id FROM public.ingestion_batches WHERE idempotency_key = 'split-qa')]);
+          COMMIT;
+          SQL
+
+      - name: Test split services with disposable Postgres
+        env:
+          BENCH_TEST_PUBLICATION_ADMIN_URL: postgresql://postgres:ci_admin_password@127.0.0.1:5432/bench101
+          BENCH_TEST_DATABASE_URL: postgresql://bench_catalog_reader:ci_reader_password@127.0.0.1:5432/bench101
+        run: |
+          node --test tests/integration/split-services.test.mjs
+          BENCH_TEST_SNAPSHOT=1 node --test tests/integration/split-services.test.mjs
+
+      - name: Run Playwright E2E tests
+        env:
+          CI: "true"
+          NEXT_TELEMETRY_DISABLED: "1"
+          DATABASE_URL: postgresql://bench_catalog_reader:ci_reader_password@127.0.0.1:5432/bench101
+          CATALOG_PUBLICATION_ID: ci-e2e-2026-11
+          E2E_EXPECT_PUBLISHED_MODEL: "1"
+          E2E_BROWSER_MATRIX: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
+          E2E_ADMIN_TEST_ENABLED: "false"
+        run: npm run test:e2e
+
+      - name: Run targeted ranking mutations
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: node scripts/quality/check-ranking-mutations.mjs
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore

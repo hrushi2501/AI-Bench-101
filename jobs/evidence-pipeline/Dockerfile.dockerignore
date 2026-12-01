@@ -1,0 +1,8 @@
+**
+!ingest/
+!ingest/**
+ingest/**/__pycache__/
+ingest/**/.pytest_cache/
+!pilot/
+!pilot/public_pilot_records.json
+!pilot/task_fit_summaries.json
