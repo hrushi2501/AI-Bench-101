@@ -1,10 +1,10 @@
 # System design
 
-## Current critical paths
+## Serving baseline and remaining work
 
-- The homepage awaits live catalog counts before rendering. The recommendation page awaits a catalog page before showing the form, and its picker searches only loaded rows.
-- The recommendation endpoint can wait for two sequential judge calls with individual eight-second timeouts. Its serving SQL lives in the request handler.
-- The model profile already loads ECharts on interaction. The page-wide nonce CSP requires dynamic rendering. Static shell work must preserve this security boundary.
+- The recommendation page renders its form without a server-side catalog await. The picker uses bounded server search with debounce and cancellation. Verify the prompt-first homepage and remaining interaction states.
+- Recommendations make at most one judge call with a four-second timeout. Catalog owns evidence queries. Response validation and request deadline propagation still need verification.
+- The model profile loads ECharts on interaction and includes chart data in the initial profile payload. The page-wide nonce CSP requires dynamic rendering. Static shell work must preserve this security boundary.
 - Redis and the database pooler are already wired. Their production latency, region placement, cache hit rate, and connection limits need measurement.
 
 ## Languages and module boundaries

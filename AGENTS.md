@@ -9,3 +9,16 @@
 - Prefer bounded payloads, keyset pagination, on-demand charts and targeted cache invalidation.
 - Keep code simple; use existing components and dependencies before introducing abstractions.
 - For UI iteration, consult project-local design skills where available and ensure keyboard access, visible focus, readable contrast and responsive layouts.
+
+## Repo-local skills (`.agents/skills`)
+
+The default coding pair is `ponytail` and `karpathy-guidelines`. Load the relevant skills below before starting work:
+
+| Work | Skills |
+|---|---|
+| Coding and minimal diffs | `ponytail`, `karpathy-guidelines` |
+| Catalog, database, cache, and evidence | `bench101-data-and-evidence`, `supabase-postgres-best-practices`, `supabase` |
+| Next.js App Router & React 19 | `vercel-react-best-practices` |
+| UI, interaction, and accessibility | `frontend-design`, `emil-design-eng`, `web-design-guidelines`, `animation-performance`, `mobile-native`, `break-ui` |
+| Verification and browser checks | `bench101-verification` |
+| AI / Gemini / Genkit integrations | `gemini-api`, `gemini-interactions-api`, `developing-genkit-js`, `agent-platform-eval-flywheel`, `retrieving-developer-knowledge` |

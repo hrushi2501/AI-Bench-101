@@ -1,5 +1,7 @@
 # Bench 101 — Master Research Plan V2 & Workspace Index
 
+Use the [alpha tracker](ALPHA_TRACKER.md#research-handoff-and-expansion) for release handoffs and the [benchmark audit tracker](research/06-research-tracker.md) for source-specific status.
+
 Run the [research agent program](research/agent-program/README.md) for phased discovery, extraction, review, and alpha handoff.
 
 This workspace organizes the structured data research, metric registry, benchmark auditing rules, skills/MCP/harness discovery plan, and upgradable database architecture for **Bench 101**.
@@ -37,16 +39,16 @@ This workspace organizes the structured data research, metric registry, benchmar
 | Phase | Deliverable | Status |
 | :--- | :--- | :--- |
 | **0** | Finalize taxonomy and research methodology | Done (`00`, `01`) |
-| **1** | **Metric registry with definitions, units, and applicability** | **In Progress / Seeded (`01b-metric-registry.md`)** |
+| **1** | **Metric registry with definitions, units, and applicability** | Seeded and used in ingestion. Expand alongside accepted sources. |
 | **2** | Comprehensive benchmark registry and primary sources | Seeded (`02`, `06`) |
-| **3** | Model families, releases, deployments/endpoints, and aliases | Next |
-| **4** | Verified benchmark results and ingestion contracts | Planned |
-| **5** | Automated benchmark selection (6-factor + redundancy penalty) | Planned |
-| **6** | Complete model profiles, deployment pricing, and performance | Planned |
-| **7** | Skills, MCP integrations, capabilities, and harness directory | Planned |
-| **8** | Extensible database and Python ingestion pipeline | Schema Ready (`05`) |
-| **9** | Next.js website, comparison tools, and ECharts/uPlot charts | Planned |
-| **10** | Continuous research and model updates | Planned |
+| **3** | Model families, releases, deployments/endpoints, and aliases | Pilot and System One identities are seeded. Broader release and deployment mappings remain in review. |
+| **4** | Verified benchmark results and ingestion contracts | Pilot adapter and scoped System One v1 importer are implemented. Freeze staging inputs and review evidence eligibility. |
+| **5** | Automated benchmark selection (6-factor + redundancy penalty) | Coverage engine exists. Broad benchmark selection and approval are ongoing. |
+| **6** | Complete model profiles, deployment pricing, and performance | Model profiles display evidence where available. Broader verified pricing and performance coverage remains open. |
+| **7** | Skills, MCP integrations, capabilities, and harness directory | Skills and Coding previews exist. Editorial review and broader coverage remain open. |
+| **8** | Extensible database and Python ingestion pipeline | Reviewed schema, publication migration and ingestion jobs exist. Hosted setup and replay are pending. |
+| **9** | Next.js website, task comparison and charts | Catalog, profiles, task recommendations and expandable ECharts exist. Staging quality and performance are pending. |
+| **10** | Continuous research and model updates | Research handoffs and scheduled workflows exist. The hosted refresh and publication cycle still needs verification. |
 
 ## Parallel delivery
 

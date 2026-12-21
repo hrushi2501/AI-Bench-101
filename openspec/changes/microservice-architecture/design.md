@@ -8,4 +8,4 @@ Web requests one Catalog operation for a list, summary, or detail. Recommendatio
 
 ## Publication
 
-The current runtime publication ID is a cache namespace over the existing published database view. Transactional publication pointers and immutable snapshots require a separate reviewed SQL migration and cutover. Library editorial snapshots use independent IDs.
+Legacy reads use a runtime cache namespace over the published views. Snapshot mode resolves an active PostgreSQL release and generation from the reviewed publication migration. Verify hosted cutover, withdrawal and rollback through the release gates. Library editorial snapshots use independent IDs.

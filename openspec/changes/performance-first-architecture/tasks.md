@@ -1,26 +1,5 @@
-## 1. Establish baseline
+## Acceptance
 
-- [ ] Pin the OpenSpec CLI version for the project and validate this change.
-- [ ] Measure production-build route JavaScript, shell paint, cold and warm staging timings, cache hit rate, database query time, and judge p95 and fallback rate.
-- [ ] Record test device, throttle, location, fixture size, and request mix with the results.
+The [Bench 101 master tracker](../../../ALPHA_TRACKER.md) owns implementation status and evidence.
 
-## 2. Reduce work before interaction
-
-- [ ] Render the prompt-first shell with deferred summary and model suggestions.
-- [ ] Reuse form, model picker, status, and evidence components. Verify mobile and keyboard interactions.
-- [ ] Introduce bounded catalog search and ensure chart code and data load only on demand.
-
-## 3. Optimize serving and recommendations
-
-- [ ] Put catalog and recommendation reads behind focused server modules and verify query plans.
-- [ ] Align staging regions and pooler configuration, then measure under cache-hit, cache-miss, and concurrent loads.
-- [ ] Replace the sequential judge calls with the bounded one-call workflow, preserving evidence checks and fallback.
-- [ ] Test cache invalidation, reader isolation, publish failure, and rollback compatibility.
-
-## 4. Verify and archive
-
-- [ ] Map automated tests to each spec scenario and compare against the captured baseline.
-- [ ] Review real mobile behavior, repeat staging tests, and record actual performance and quality evidence.
-- [ ] Promote only after the release checks pass. Sync verified behavior into the main specs and archive the change.
-
-Workflow: [OpenSpec workflows](https://github.com/Fission-AI/OpenSpec/blob/main/docs/workflows.md).
+- [ ] Close the applicable master tracker gates ([A05](../../../ALPHA_TRACKER.md#p2--publication-intake-and-catalog), [A07–A08](../../../ALPHA_TRACKER.md#p3--serving-and-web-components) and [A10, A13 and A14](../../../ALPHA_TRACKER.md#p4--infrastructure-staging-and-release)) before archiving this change.

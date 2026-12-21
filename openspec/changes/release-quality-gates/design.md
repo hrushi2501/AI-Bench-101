@@ -24,4 +24,4 @@ Set up the `staging-quality` GitHub environment. Add these variables and secrets
 
 Run Staging quality on main with the successful staging Deploy run ID. The release creates a separate judge-disabled baseline from the same revision, using the same Catalog deployment. It verifies the candidate's commit, publication, and Web URL from the deployment artifact, then emits a promotion artifact after all checks pass. Hosted budget failures, missing inputs, bad provenance, quota throttling, and a missing expected cache state fail the run.
 
-The release pipeline uses independent project configurations, and production promotion rebuilds the verified source with production settings. The current model publication ID is a cache namespace, so a matching ID does not by itself demonstrate an atomic database snapshot.
+The release pipeline uses independent project configurations, and production promotion rebuilds the verified source with production settings. The deployment manifest binds quality checks to the active PostgreSQL publication and generation in snapshot mode. Hosted replay and rollback still need verification.

@@ -1,6 +1,6 @@
 # Bench 101 — Web application foundation
 
-See the [alpha release tracker](ALPHA_TRACKER.md) for owners, dependencies, and release gates.
+See the [Bench 101 master tracker](ALPHA_TRACKER.md) for owners, dependencies, and release gates.
 
 Bench 101 serves an evidence-backed model catalog and task-based recommendations.
 
@@ -29,9 +29,9 @@ Open http://localhost:3000. The initial pages intentionally show no unverified b
 1. Follow [Coding standards](CODING_STANDARDS.md) for the atomic baseline install, seed rerun, RLS tests and runtime reader setup.
 2. Apply the reviewed, versioned SQL migrations using your existing migration workflow.
 3. Set `DATABASE_INTROSPECTION_URL` to a direct or session-pooler connection and run `npm run db:pull`. Review the generated schema before copying the relevant types to application code.
-4. Set `DATABASE_URL` for `bench_catalog_reader`. Approve model rows and configure `CATALOG_PUBLICATION_ID` before enabling public model responses.
+4. Set `DATABASE_URL` for `bench_catalog_reader`. For staging and production snapshot reads, publish through PostgreSQL and enable `CATALOG_SNAPSHOT_LIST` per the release runbook. `CATALOG_PUBLICATION_ID` is the legacy cache namespace.
 
-The environment template includes the supplied Mumbai pooler host. Replace the password placeholders with URL-encoded passwords in your private local configuration. Provision the restricted `bench_catalog_reader` runtime role before enabling database access; the administrative postgres account is reserved for local introspection. Do not commit credentials.
+Fill in the project-specific pooler host and use URL-encoded passwords in your private local configuration. Provision the restricted `bench_catalog_reader` runtime role before enabling database access; the administrative postgres account is reserved for local introspection. Do not commit credentials.
 
 Do not use Drizzle push or generated migrations to overwrite the existing schema. SQL owns constraints, policies, indexes, seeds and publication procedures. Introspection is read-only.
 
@@ -52,7 +52,7 @@ Set the project root to the Bench repository root. Use Node 22+ and the environm
 | `ingest/`, `jobs/`, `pilot/` | Python pipeline, job image and reproducible pilot inputs |
 | `drizzle/`, `seeds/` | Typed SQL mappings and reviewed seed data |
 | `tests/`, `scripts/`, `.github/workflows/` | Verification, release tooling and CI |
-| `openspec/`, `docs/alpha/` | Behavior specifications and component work queues |
+| `openspec/`, `ALPHA_TRACKER.md` | Behavior specifications and the master work queue |
 | `research/` | Research agent workspace and reviewed SQL authority |
 
 [Execution plan](EXECUTION_PLAN.md) and [Supabase rollout plan](SUPABASE_ROLLOUT_PLAN.md) preserve the original pilot and database rollout context. Use the alpha tracker for current sequencing and the release runbook for deployment.

@@ -1,12 +1,18 @@
 # Bench 101 Supabase rollout plan
 
-> Pilot rollout reference. Use the [alpha tracker](ALPHA_TRACKER.md) for current work and the [release runbook](scripts/release/README.md) for deployment.
+> Pilot rollout reference. Use the [master tracker](ALPHA_TRACKER.md) for current work and the [release runbook](scripts/release/README.md) for deployment.
 
-## Current state
+## Current alpha cutover
+
+The candidate includes the forward publication migration and staging publisher workflow. Provision the restricted Catalog reader and publisher login in the confirmed staging database. Apply reviewed SQL, capture and replay one approved publication, verify reader and anonymous API isolation where applicable, and exercise snapshot reads, Redis and rollback. The [publication and release gates](ALPHA_TRACKER.md#p2--publication-intake-and-catalog) track acceptance.
+
+There is currently no `/admin` implementation in the candidate. The existing browser guard tests accept a 404, and live signed-in role checks require a future admin backend and test identities.
+
+## Earlier pilot connection check
 
 The workspace has a project URL, publishable key, both PostgreSQL DSNs, and Upstash settings. A read-only PostgreSQL probe with explicit host settings failed DNS resolution for both DSNs. Hosted Postgres, Data API, and Upstash verification remain open. The catalog pages, SQL and application test suites, and CI workflows are present in this checkout.
 
-## Verification update
+## Earlier pilot verification
 
 - Corrected the migration and freshness commands to pass connection URIs explicitly to `psql`. Freshness checks now use fields available to the reader role.
 - Verified 33 Drizzle tables and two views against the SQL. Local PostgreSQL-compatible checks passed for seed replay, schema constraints, and redistribution policies.

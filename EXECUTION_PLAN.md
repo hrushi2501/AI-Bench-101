@@ -1,6 +1,12 @@
 # Bench 101 — Master Execution Plan (Data, UI, Test Suite & CI/CD)
 
-> Pilot rollout reference. Use the [alpha tracker](ALPHA_TRACKER.md) for current work and the [release runbook](scripts/release/README.md) for deployment.
+> Historical pilot rollout below. Use the [master tracker](ALPHA_TRACKER.md) for current work and the [release runbook](scripts/release/README.md) for deployment.
+
+## Current execution path
+
+The catalog, model profiles, task recommendations and release workflows exist on the candidate branch. For alpha, use the reviewed SQL baseline and forward migrations, import eligible evidence, and publish an approved snapshot through the restricted staging publisher. Snapshot mode reads the active PostgreSQL release and generation. MongoDB remains optional, and the manual `CATALOG_PUBLICATION_ID` step below applies to legacy reads.
+
+Require a green candidate PR, provision hosting, publish and replay the staging approval, then deploy the split candidate and its judge-disabled baseline. Bind the reviewed held-out cases to that publication. Sign off on recommendation quality, load, operations and rollback before production promotion. The master tracker records the checks and open gates.
 
 This plan unifies the **Data Ingestion & UI Rollout** with the **Test Suite & CI/CD Quality Gates** (`research/09-test-suite-and-cicd-plan.md`) while adhering strictly to `AGENTS.md` and `CODING_STANDARDS.md`.
 
