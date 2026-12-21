@@ -1,0 +1,177 @@
+name: Staging quality
+
+on:
+  workflow_dispatch:
+    inputs:
+      staging_run_id:
+        description: Successful Deploy run that produced the staging candidate
+        required: true
+        type: string
+      publish_run_id:
+        description: Optional Publish Catalog run ID providing the evidence-bindings artifact
+        required: false
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: bench-staging-quality
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    environment: staging-quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Verify staging run provenance
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.staging_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/staging-run.json"
+          jq -e --arg repo "$GITHUB_REPOSITORY" '.head_repository.full_name == $repo and .path == ".github/workflows/deploy.yml" and .head_branch == "main" and .conclusion == "success" and (.event == "workflow_run" or .event == "workflow_dispatch")' "$RUNNER_TEMP/staging-run.json"
+          sha=$(jq -er '.head_sha | select(test("^[a-f0-9]{40}$"))' "$RUNNER_TEMP/staging-run.json")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-release
+          path: ${{ runner.temp }}/bench-stage
+          run-id: ${{ inputs.staging_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Bind verification to the staging candidate
+        id: candidate
+        env:
+          RUN_ID: ${{ inputs.staging_run_id }}
+          EXPECTED_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          set -euo pipefail
+          manifest="$RUNNER_TEMP/bench-stage/staging-release.json"
+          jq -e --arg run "$RUN_ID" --arg sha "$EXPECTED_SHA" '
+            (.runId | tostring) == $run and .sha == $sha and .environment == "staging" and
+            (.services.web.url | test("^https://[a-z0-9-]+[.]vercel[.]app$")) and
+            (.baseline.web.url | test("^https://[a-z0-9-]+[.]vercel[.]app$")) and
+            (.baseline.web.url != .services.web.url) and
+            (.publicationId | test("^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}:[1-9][0-9]*$"))
+          ' "$manifest"
+          echo "url=$(jq -er '.services.web.url' "$manifest")" >> "$GITHUB_OUTPUT"
+          echo "baseline=$(jq -er '.baseline.web.url' "$manifest")" >> "$GITHUB_OUTPUT"
+          echo "publication=$(jq -er '.publicationId' "$manifest")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@v4
+        if: inputs.publish_run_id != ''
+        with:
+          name: evidence-bindings
+          path: ${{ runner.temp }}/bench-bindings
+          run-id: ${{ inputs.publish_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Bind held-out evidence keys to the active staging publication
+        id: bind
+        env:
+          PUBLICATION_ID: ${{ steps.candidate.outputs.publication }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PUBLISH_RUN_ID: ${{ inputs.publish_run_id }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$PUBLISH_RUN_ID" && -f "$RUNNER_TEMP/bench-bindings/evidence-bindings.json" ]]; then
+            jq -e --arg pub "$PUBLICATION_ID" '.publicationId == $pub' "$RUNNER_TEMP/bench-bindings/evidence-bindings.json" >/dev/null
+            cp "$RUNNER_TEMP/bench-bindings/evidence-bindings.json" "$RUNNER_TEMP/evidence-bindings.json"
+            echo "bindings_path=$RUNNER_TEMP/evidence-bindings.json" >> "$GITHUB_OUTPUT"
+          elif [[ -n "$DATABASE_URL" ]]; then
+            BENCH_PUBLICATION_ID="$PUBLICATION_ID" node scripts/quality/export-evidence-bindings.mjs "$RUNNER_TEMP/evidence-bindings.json"
+            echo "bindings_path=$RUNNER_TEMP/evidence-bindings.json" >> "$GITHUB_OUTPUT"
+          else
+            echo "bindings_path=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Evaluate held-out recommendations against the deterministic baseline
+        env:
+          BENCH_STAGE_URL: ${{ steps.candidate.outputs.url }}
+          BENCH_PUBLICATION_ID: ${{ steps.candidate.outputs.publication }}
+          BENCH_BASELINE_URL: ${{ steps.candidate.outputs.baseline }}
+          BENCH_JUDGE_VERSION: ${{ vars.BENCH_JUDGE_VERSION }}
+          BENCH_STAGING_LOAD_TOKEN: ${{ secrets.BENCH_STAGING_LOAD_TOKEN }}
+          BENCH_EVIDENCE_BINDINGS: ${{ steps.bind.outputs.bindings_path }}
+          HELD_OUT_DATA: ${{ secrets.BENCH_HELD_OUT_DATA }}
+        run: |
+          set -euo pipefail
+          test -n "$HELD_OUT_DATA"
+          umask 077
+          printf '%s' "$HELD_OUT_DATA" > "$RUNNER_TEMP/bench-held-out.json"
+          trap 'rm -f "$RUNNER_TEMP/bench-held-out.json"' EXIT
+          node scripts/quality/collect-recommendations.mjs "$RUNNER_TEMP/bench-held-out.json" > "$RUNNER_TEMP/recommendation-score.json"
+
+      - uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: '1.0.0'
+
+      - name: Test catalog hit and miss budgets
+        env:
+          BENCH_STAGE_URL: ${{ steps.candidate.outputs.url }}
+          BENCH_LOAD_SEARCH_TERM: ${{ vars.BENCH_LOAD_SEARCH_TERM }}
+          BENCH_STAGING_LOAD_TOKEN: ${{ secrets.BENCH_STAGING_LOAD_TOKEN }}
+        run: |
+          set -euo pipefail
+          for mode in cache-hit cache-miss; do
+            BENCH_LOAD_MODE="$mode" k6 run --summary-export "$RUNNER_TEMP/perf-$mode.json" scripts/quality/staging-load.js
+          done
+
+      - name: Test deterministic recommendation load
+        env:
+          BENCH_STAGE_URL: ${{ steps.candidate.outputs.baseline }}
+          BENCH_PUBLICATION_ID: ${{ steps.candidate.outputs.publication }}
+          BENCH_LOAD_RECOMMENDATION: ${{ vars.BENCH_LOAD_RECOMMENDATION }}
+          BENCH_STAGING_LOAD_TOKEN: ${{ secrets.BENCH_STAGING_LOAD_TOKEN }}
+          BENCH_LOAD_MODE: recommendation
+        run: k6 run --summary-export "$RUNNER_TEMP/perf-recommendation.json" scripts/quality/staging-load.js
+
+      - name: Write promotion evidence
+        env:
+          RUN_ID: ${{ inputs.staging_run_id }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          WEB_URL: ${{ steps.candidate.outputs.url }}
+          BASELINE_URL: ${{ steps.candidate.outputs.baseline }}
+          PUBLICATION_ID: ${{ steps.candidate.outputs.publication }}
+        run: |
+          jq -n --arg sha "$SOURCE_SHA" --argjson run "$RUN_ID" --arg url "$WEB_URL" --arg baseline "$BASELINE_URL" --arg publication "$PUBLICATION_ID" \
+            '{sha:$sha,stagingRunId:$run,stagingWebUrl:$url,baselineWebUrl:$baseline,publicationId:$publication,status:"passed"}' > "$RUNNER_TEMP/release-verification.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-verification
+          path: |
+            ${{ runner.temp }}/release-verification.json
+            ${{ runner.temp }}/recommendation-score.json
+            ${{ runner.temp }}/perf-*.json
+          if-no-files-found: error
+
+      - name: Upload failing quality diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-quality-diagnostics
+          path: |
+            ${{ runner.temp }}/recommendation-score.json
+            ${{ runner.temp }}/perf-*.json
+          if-no-files-found: ignore

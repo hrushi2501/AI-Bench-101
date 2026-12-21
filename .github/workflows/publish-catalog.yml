@@ -1,0 +1,68 @@
+name: Publish Catalog
+
+on:
+  schedule:
+    - cron: "30 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: bench-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish-staging:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish an approved staging revision
+        id: publish
+        env:
+          BENCH_PUBLICATION_APPROVAL: ${{ vars.BENCH_PUBLICATION_APPROVAL }}
+          BENCH_PUBLISHER_DATABASE_URL: ${{ secrets.BENCH_PUBLISHER_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$BENCH_PUBLICATION_APPROVAL" ]]; then
+            echo 'No approved staging publication queued.'
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          docker build -f jobs/evidence-pipeline/Dockerfile -t bench-evidence-pipeline:job .
+          docker run --rm --read-only --entrypoint python \
+            --env BENCH_PUBLICATION_APPROVAL --env BENCH_PUBLISHER_DATABASE_URL \
+            bench-evidence-pipeline:job /app/ingest/publish_catalog.py
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.publish.outputs.published == 'true' && env.HAS_READER_DB == 'true'
+        env:
+          HAS_READER_DB: ${{ secrets.DATABASE_URL != '' }}
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Export portable evidence bindings for the active staging publication
+        if: steps.publish.outputs.published == 'true' && env.HAS_READER_DB == 'true'
+        env:
+          HAS_READER_DB: ${{ secrets.DATABASE_URL != '' }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_INTROSPECTION_URL: ${{ secrets.DATABASE_INTROSPECTION_URL }}
+        run: |
+          set -euo pipefail
+          npm ci --omit=dev
+          PUBLICATION_ID=$(bash scripts/release/migrate.sh --publication)
+          BENCH_PUBLICATION_ID="$PUBLICATION_ID" node scripts/quality/export-evidence-bindings.mjs "$RUNNER_TEMP/evidence-bindings.json"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.publish.outputs.published == 'true' && hashFiles(format('{0}/evidence-bindings.json', runner.temp)) != ''
+        with:
+          name: evidence-bindings
+          path: ${{ runner.temp }}/evidence-bindings.json
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,132 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: Create a staging candidate or promote a verified revision to production
+        type: choice
+        default: staging
+        options: [staging, production]
+      candidate_run_id:
+        description: Successful staging Deploy run ID for a production release
+        type: string
+      verification_run_id:
+        description: Successful Staging Quality run ID for a production release
+        type: string
+
+concurrency:
+  group: bench-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.ci.outputs.sha }}
+      ci_run_id: ${{ steps.ci.outputs.ci_run_id }}
+      staging_projects: ${{ steps.staging.outputs.staging_projects }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify the exact main push passed CI
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: node scripts/release/release.mjs verify-ci
+      - name: Download the staging candidate manifest
+        if: inputs.target_env == 'production'
+        uses: actions/download-artifact@v4
+        with:
+          name: staging-release
+          path: ${{ runner.temp }}/deploy-staging-evidence
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+      - name: Download the staging verification report
+        if: inputs.target_env == 'production'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-verification
+          path: ${{ runner.temp }}/deploy-quality-evidence
+          run-id: ${{ inputs.verification_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify staging evidence matches the release
+        id: staging
+        if: inputs.target_env == 'production'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ steps.ci.outputs.sha }}
+          STAGING_RUN_ID: ${{ inputs.candidate_run_id }}
+          VERIFICATION_RUN_ID: ${{ inputs.verification_run_id }}
+          STAGING_MANIFEST: ${{ runner.temp }}/deploy-staging-evidence/staging-release.json
+          VERIFICATION_MANIFEST: ${{ runner.temp }}/deploy-quality-evidence/release-verification.json
+        run: node scripts/release/release.mjs verify-evidence
+
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: ${{ inputs.target_env == 'production' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the Postgres client
+        run: command -v psql >/dev/null || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: Prepare and verify the split-service release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.verify.outputs.sha }}
+          CI_RUN_ID: ${{ needs.verify.outputs.ci_run_id }}
+          RELEASE_ENV: ${{ inputs.target_env == 'production' && 'production' || 'staging' }}
+          STAGING_RUN_ID: ${{ inputs.candidate_run_id }}
+          STAGING_PROJECTS: ${{ needs.verify.outputs.staging_projects }}
+          VERIFICATION_RUN_ID: ${{ inputs.verification_run_id }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID || secrets.VERCEL_ORG_ID }}
+          VERCEL_WEB_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
+          VERCEL_CATALOG_PROJECT_ID: ${{ vars.VERCEL_CATALOG_PROJECT_ID }}
+          VERCEL_RECOMMENDATIONS_PROJECT_ID: ${{ vars.VERCEL_RECOMMENDATIONS_PROJECT_ID }}
+          WEB_DOMAIN: ${{ vars.WEB_DOMAIN }}
+          DATABASE_INTROSPECTION_URL: ${{ secrets.DATABASE_INTROSPECTION_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          BENCH_WEB_CATALOG_TOKEN: ${{ secrets.BENCH_WEB_CATALOG_TOKEN }}
+          BENCH_WEB_RECOMMENDATIONS_TOKEN: ${{ secrets.BENCH_WEB_RECOMMENDATIONS_TOKEN }}
+          BENCH_RECOMMENDATIONS_CATALOG_TOKEN: ${{ secrets.BENCH_RECOMMENDATIONS_CATALOG_TOKEN }}
+          SMOKE_MODEL_A: ${{ vars.SMOKE_MODEL_A }}
+          SMOKE_MODEL_B: ${{ vars.SMOKE_MODEL_B }}
+        run: node scripts/release/release.mjs "$RELEASE_ENV"
+      - name: Upload the verified release manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.target_env == 'production' && 'production-release' || 'staging-release' }}
+          path: ${{ inputs.target_env == 'production' && 'production-release.json' || 'staging-release.json' }}
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,172 @@
+[
+  {
+    "model_version_slug": "gemini-4-neon",
+    "confidence": "low",
+    "best_supported": "High blind human-preference Elo (1332.7)",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1332.7 Elo (95% CI 1300.34\u20131365.05, n=4238)"
+    ]
+  },
+  {
+    "model_version_slug": "claude-fable-5.2",
+    "confidence": "low",
+    "best_supported": "High blind human-preference Elo (1447.85)",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1447.85 Elo (95% CI 1409.79\u20131485.92, n=8937)"
+    ]
+  },
+  {
+    "model_version_slug": "gpt-6.2-astra",
+    "confidence": "low",
+    "best_supported": "High blind human-preference Elo (1291.0)",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1291.0 Elo (95% CI 1255.75\u20131326.24, n=3208)"
+    ]
+  },
+  {
+    "model_version_slug": "claude-opus-5.5",
+    "confidence": "low",
+    "best_supported": "High blind human-preference Elo (1335.51)",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1335.51 Elo (95% CI 1309.5\u20131361.52, n=9529)"
+    ]
+  },
+  {
+    "model_version_slug": "gemini-4-carbon",
+    "confidence": "low",
+    "best_supported": "High blind human-preference Elo (1303.43)",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1303.43 Elo (95% CI 1294.61\u20131312.25, n=45045)"
+    ]
+  },
+  {
+    "model_version_slug": "gpt-6.2-sol",
+    "confidence": "low",
+    "best_supported": "Strong human-preference Elo (1240.76)",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1240.76 Elo (95% CI 1209.67\u20131271.85, n=3764)"
+    ]
+  },
+  {
+    "model_version_slug": "claude-sonnet-5.5",
+    "confidence": "low",
+    "best_supported": "High blind human-preference Elo (1296.05)",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1296.05 Elo (95% CI 1258.77\u20131333.33, n=6029)"
+    ]
+  },
+  {
+    "model_version_slug": "qwen4-max",
+    "confidence": "low",
+    "best_supported": "Strong human-preference Elo (1188.81)",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1188.81 Elo (95% CI 1171.56\u20131206.07, n=10661)"
+    ]
+  },
+  {
+    "model_version_slug": "deepseek-v4.1-flash",
+    "confidence": "low",
+    "best_supported": "Baseline open-weight/local utility.",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1109.0 Elo (95% CI 1102.73\u20131115.27, n=76376)"
+    ]
+  },
+  {
+    "model_version_slug": "kimi-k3.1-pro",
+    "confidence": "low",
+    "best_supported": "Baseline open-weight/local utility.",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1145.22 Elo (95% CI 1130.8\u20131159.63, n=17754)"
+    ]
+  },
+  {
+    "model_version_slug": "grok-4.7",
+    "confidence": "low",
+    "best_supported": "Baseline open-weight/local utility.",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1114.37 Elo (95% CI 1094.82\u20131133.92, n=13851)"
+    ]
+  },
+  {
+    "model_version_slug": "glm-5.3-flash",
+    "confidence": "low",
+    "best_supported": "Baseline open-weight/local utility.",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1045.63 Elo (95% CI 1036.08\u20131055.19, n=70746)"
+    ]
+  },
+  {
+    "model_version_slug": "mistral-large-4",
+    "confidence": "low",
+    "best_supported": "Baseline open-weight/local utility.",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Non-redistributable evaluation (livebench-2-0-2026-11-06) quarantined pending explicit licensing clearance.; Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.; Not yet evaluated on BFCL v4 (Apr 2026 snapshot predates Nov 2026 frontier releases).",
+    "evidence": [
+      "LMArena Agent: 1006.32 Elo (95% CI 980.21\u20131032.43, n=4540)"
+    ]
+  },
+  {
+    "model_version_slug": "qwen3-14b",
+    "confidence": "low",
+    "best_supported": "Solid local tool-calling accuracy (41.03% on BFCL v4)",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.",
+    "evidence": [
+      "BFCL v4: 41.03% (latency 4.5s, cost $3.38)"
+    ]
+  },
+  {
+    "model_version_slug": "qwen3-8b",
+    "confidence": "low",
+    "best_supported": "Solid local tool-calling accuracy (42.57% on BFCL v4)",
+    "tradeoffs": "High tool-calling mean latency (51.36s on BFCL v4)",
+    "limits": "Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.",
+    "evidence": [
+      "BFCL v4: 42.57% (latency 51.36s, cost $43.32)"
+    ]
+  },
+  {
+    "model_version_slug": "gemma-3-12b-it",
+    "confidence": "low",
+    "best_supported": "Baseline open-weight/local utility.",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.",
+    "evidence": [
+      "BFCL v4: 30.43% (latency 11.1s, cost $10.77)"
+    ]
+  },
+  {
+    "model_version_slug": "phi-4",
+    "confidence": "low",
+    "best_supported": "Baseline open-weight/local utility.",
+    "tradeoffs": "Verify deployment latency and pricing per host.",
+    "limits": "Only 1 redistributable pilot benchmark available; cross-suite verification incomplete.",
+    "evidence": [
+      "BFCL v4: 28.79% (latency 9.49s, cost $8.72)"
+    ]
+  }
+]
